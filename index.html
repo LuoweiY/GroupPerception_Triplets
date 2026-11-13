@@ -4,7 +4,6 @@
     <title>Triadic Judgment Task</title>
     <script src="https://unpkg.com/jspsych@7.3.4"></script>
     <link href="https://unpkg.com/jspsych@7.3.4/css/jspsych.css" rel="stylesheet" type="text/css" />
-    
     <script src="https://unpkg.com/@jspsych/plugin-html-keyboard-response@1.1.0"></script>
     <script src="https://unpkg.com/@jspsych/plugin-html-button-response@1.1.0"></script>
     <script src="https://unpkg.com/@jspsych/plugin-image-button-response@1.1.0"></script>
@@ -50,7 +49,6 @@ const CONFIG = {
     validationTriplets: null,
 
     // validationTriplets: [
-    //hello!
     //     {
     //         stimulus: "rural_day_old_big_church_1.png",
     //         choice1: "rural_day_old_small_vehicle_1.png",
@@ -445,29 +443,29 @@ const technical = {
 
 
 // Debriefing and goodbye
-const debrief_form = {
-    type: jsPsychHtmlButtonResponse,
-    stimulus: `<div style="text-align:left; max-width:800px; margin:auto; font-size:17px;">
-        <p>Woohoo! You have finished the experiment. Please take a moment to review the information below. You will be asked to complete a comprehension question to get your SONA credit.</p>
-        <p><b>Project title:</b> Search for Groups (GRUP20)</p>
-        <p><b>Principle Investigator:</b> J. Ristic, Phone: (514) 398-1079</p>
-        <p><b>Experimenters:</b> Luowei Yan, luowei.yan@mail.mcgill.ca</p>
-        <p>This study was designed to investigate how humans perceive interacting groups with members positioned at different distances.</p>
-        <p>Recognition of social interactions is important for our lives. Humans must rapidly search through possible social interactions in order to activate behaviors such as assistance, cooperation, or defense. Recent research has yielded compelling evidence demonstrating that people are faster at locating two individuals who are facing towards versus away from each other (Papeo et al., 2019). In addition to body orientation, proxemics is the study of human use of interpersonal space and its effects on behaviour, communication, and social interactions. Research on proxemics defines four major interpersonal zones in our daily lives: Intimate distance (0-45 cm), Personal distance (45-122 cm), Social distance (122-365 cm), and Public distance (365-762 cm). To investigate the link between our perceptual and real-life interactive preferences in group interactions, the current study will assess whether the search advantage for facing groups is also sensitive to the distance between members.</p>
-        <p>In particular, we presented you with images composed of groups of individuals in two experimental conditions (facing and non-facing) and positioned at two interpersonal distances (personal and public). We asked you to locate a target, which was either a facing group or a non-facing group. We will analyze the accuracy with which you made responses as well as your response time when locating a facing group among non-facing distractors, versus a non-facing group among facing distractors. We will additionally examine whether this behavior changes when we search for groups at different distances. Based on past research, we hypothesize that we will observe faster responses in the detection of facing relative to non-facing groups, with the most pronounced difference at the personal distance.</p>
-        <p>This is basic research in cognitive psychology. We are not testing or evaluating you, nor are we comparing different individuals. Our interest lies in subjects as a group. You will remain completely anonymous in all reports.</p>
-        <p>If you have any further questions about this research, please do not hesitate to contact Dr. Jelena Ristic at (514) 398-2091, or the Research Ethics Manager at McGill University, Lynda McNeil, at (514) 398-6831, between the hours of 9am and 5pm EST.</p>
-        <p>If you wish to know more about this subject matter, you may want to consult this interesting article: Papeo, L., Goupil, N., & Soto-Faraco, S. (2019). Visual Search for People Among People. Psychological Science, 30(10), 1483-1496.</p>
-        <p>Thank you so much for participating. Without the help of volunteers like you, we could not answer many important scientific questions in psychology.</p>
-        <p>Yours truly,<br>
-        Dr. Jelena Ristic<br>
-        Professor</p>
+// const debrief_form = {
+//     type: jsPsychHtmlButtonResponse,
+//     stimulus: `<div style="text-align:left; max-width:800px; margin:auto; font-size:17px;">
+//         <p>Woohoo! You have finished the experiment. Please take a moment to review the information below. You will be asked to complete a comprehension question to get your SONA credit.</p>
+//         <p><b>Project title:</b> Search for Groups (GRUP20)</p>
+//         <p><b>Principle Investigator:</b> J. Ristic, Phone: (514) 398-1079</p>
+//         <p><b>Experimenters:</b> Luowei Yan, luowei.yan@mail.mcgill.ca</p>
+//         <p>This study was designed to investigate how humans perceive interacting groups with members positioned at different distances.</p>
+//         <p>Recognition of social interactions is important for our lives. Humans must rapidly search through possible social interactions in order to activate behaviors such as assistance, cooperation, or defense. Recent research has yielded compelling evidence demonstrating that people are faster at locating two individuals who are facing towards versus away from each other (Papeo et al., 2019). In addition to body orientation, proxemics is the study of human use of interpersonal space and its effects on behaviour, communication, and social interactions. Research on proxemics defines four major interpersonal zones in our daily lives: Intimate distance (0-45 cm), Personal distance (45-122 cm), Social distance (122-365 cm), and Public distance (365-762 cm). To investigate the link between our perceptual and real-life interactive preferences in group interactions, the current study will assess whether the search advantage for facing groups is also sensitive to the distance between members.</p>
+//         <p>In particular, we presented you with images composed of groups of individuals in two experimental conditions (facing and non-facing) and positioned at two interpersonal distances (personal and public). We asked you to locate a target, which was either a facing group or a non-facing group. We will analyze the accuracy with which you made responses as well as your response time when locating a facing group among non-facing distractors, versus a non-facing group among facing distractors. We will additionally examine whether this behavior changes when we search for groups at different distances. Based on past research, we hypothesize that we will observe faster responses in the detection of facing relative to non-facing groups, with the most pronounced difference at the personal distance.</p>
+//         <p>This is basic research in cognitive psychology. We are not testing or evaluating you, nor are we comparing different individuals. Our interest lies in subjects as a group. You will remain completely anonymous in all reports.</p>
+//         <p>If you have any further questions about this research, please do not hesitate to contact Dr. Jelena Ristic at (514) 398-2091, or the Research Ethics Manager at McGill University, Lynda McNeil, at (514) 398-6831, between the hours of 9am and 5pm EST.</p>
+//         <p>If you wish to know more about this subject matter, you may want to consult this interesting article: Papeo, L., Goupil, N., & Soto-Faraco, S. (2019). Visual Search for People Among People. Psychological Science, 30(10), 1483-1496.</p>
+//         <p>Thank you so much for participating. Without the help of volunteers like you, we could not answer many important scientific questions in psychology.</p>
+//         <p>Yours truly,<br>
+//         Dr. Jelena Ristic<br>
+//         Professor</p>
         
-        <p><b>Please click 'Continue' below to answer a question and get your SONA credit.</b></p>"
-    </div>`,
-    choices: ["Continue"],
-    data: {screen: "debrief"},
-};
+//         <p><b>Please click 'Continue' below to answer a question and get your SONA credit.</b></p>"
+//     </div>`,
+//     choices: ["Continue"],
+//     data: {screen: "debrief"},
+// };
 
 const debrief_question = {
     type: jsPsychSurveyHtmlForm,
@@ -484,7 +482,7 @@ const debrief_question = {
     data: { task: 'debrief_question' },
     on_finish: function(data) {
         data.debrief_question = data.response.debrief_question;
-        data.debrief_answer = data.debrief_answer;
+        data.debrief_answer = data.response.debrief_answer;
     }
 };
 

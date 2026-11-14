@@ -14,6 +14,24 @@
     <script src="https://unpkg.com/@jspsych/plugin-survey-html-form@1.0.3"></script>
     <script src="https://unpkg.com/@jspsych/plugin-preload@1.1.0"></script>
     <script src="https://unpkg.com/@jspsych-contrib/plugin-pipe"></script>
+    <script src="https://unpkg.com/@jspsych/plugin-call-function@1.1.3"></script>
+
+<style>
+    .consent-box {
+        max-width: 800px;
+        max-height: 65vh;
+        overflow-y: auto;
+        margin: 20px auto;
+        padding: 24px 32px;
+        text-align: left;
+        font-size: 15px;
+        line-height: 1.6;
+        background: #fafafa;
+        border: 1px solid #ddd;
+        border-radius: 10px;
+    }
+</style>
+
 </head>
 <body></body>
 <script>
@@ -66,19 +84,13 @@ const CONFIG = {
     //     }
     //     // Add all 50 validation triplets here for stable validation set
     // ],
-    
-    // Data saving
-    experimentId: "FywDeGGEu5T32323",
-    filenamePrefix: "fpo_mixed_domain_fullSet",
-    
-    // SONA integration
-    sonaExperimentId: "2226",
-    sonaCreditToken: "a9411967764b499caa53a0ecccabe0a1",
+
     
     // Other settings
     speedThreshold: 900,  // RT threshold for "going too fast" warning
-    consentImage: "kc_lab_consent_prolific.png",
-    secretCode: "C119H2OR"
+    platform: "SONA"
+    // consentImage: "kc_lab_consent_prolific.png",
+    // secretCode: "C119H2OR"
 };
 
 // ============================================================================
@@ -91,37 +103,68 @@ let imagePaths = [];
 const jsPsych = initJsPsych({
     show_progress_bar: true,
     auto_update_progress_bar: false,
-    on_data_update: function() {
-        jsPsych.data.addProperties({worker_id: urlvar.workerId});
-    },
-    max_load_time: 120000,
-    on_finish: function(data){ 
-        const completionUrl = `https://uwmadison.sona-systems.com/webstudy_credit.aspx?experiment_id=${CONFIG.sonaExperimentId}&credit_token=${CONFIG.sonaCreditToken}&survey_code=${sona_id}`;
-        window.location.assign(completionUrl);
-    }
+    max_load_time: 120000
 });
 
 // Setup variables
 const timeline = [];
-const secret_code = jsPsych.randomization.randomID(8);
-const filename = `${CONFIG.filenamePrefix}_${secret_code}.csv`;
+const sub_n = jsPsych.randomization.randomID(8); // random id generated for participants
 const urlvar = jsPsych.data.urlVariables();
 
 // SONA integration
-let sona_id = urlvar.workerId;
+let sub_id = urlvar.sona_id || '';
+
+jsPsych.data.addProperties({
+    sub_id: sub_id,
+    sub_n: sub_n,
+    recruited_from: CONFIG.platform
+});
+
+const ask_sona_id = {
+    type: jsPsychSurveyText,
+    questions: [
+        {prompt: "Please enter your 6-digit SONA ID:", rows: 1, columns: 20, name: "sub_id", required: true}],
+    on_finish: function(data) {
+        sub_id = data.response.sub_id.trim();
+        jsPsych.data.addProperties({sub_id: sub_id});
+    }
+};
 
 // Progress tracking
 const n_main_trials = CONFIG.numRandomTrials + CONFIG.numCheckTrials + CONFIG.numValidationTrials;
 let completed_main_trials = 0;
 
 // Save data configuration
-const save_data = {
-    type: jsPsychPipe,
-    action: "save",
-    experiment_id: CONFIG.experimentId,
-    filename: filename,
-    data_string: ()=>jsPsych.data.get().csv()
-};
+function saveCSV() {
+    const fd = new FormData();
+    fd.append('csv', jsPsych.data.get().csv());
+    fd.append('sub_id', sub_id || 'NA');
+    fd.append('sub_n', sub_n);
+    fd.append('platform', CONFIG.platform);
+
+    return fetch('save.php', {method: 'POST', body: fd})
+        .then(async response => {
+            const text = await response.text();
+            console.log('save.php status:', response.status, 'response:', text);
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}, message: ${text}`);
+            }
+        });
+}
+
+const save_data ={
+    type: jsPsychCallFunction,
+    async: true,
+    func: function(done) {
+        saveCSV()
+        .then(() => done())
+        .catch(error => {
+            console.error('[save] failed', error);
+            alert('Failed to save data. Please take a screenshot of this message and contact the experimenter: luowei.yan@mail.mcgill.ca.');
+            done();
+        })
+    }
+}
 
 // ============================================================================
 // IMAGE LOADING FUNCTIONS
@@ -265,9 +308,10 @@ const welcome = {
 // Consent — 2 pages
 const consent_1 = {
     type: jsPsychHtmlButtonResponse,
-    stimulus: `<div style="text-align:left; max-width:800px; margin:auto; font-size:17px;">
-        <h2 style='text-align:center;'>Consent Form</h2>
-        <p style='text-align:center;'><b>Attention and Social Cognition Laboratory; McGill University</b></p>
+    stimulus: `<h2 style='text-align:center;'>Consent Form</h2>
+        <div class = "consent-box">
+        <p style='text-align:center;'><b>Attention and Social Cognition Laboratory</b></p>
+        <p style='text-align:center;'><b>McGill University</b></p>
         <p><b>Title of Research:</b>XXXXXXXXXXX</p>
         <p><b>Faculty Supervisor:</b> Dr. Jelena Ristic, Department of Psychology</p>
         <p><b>Contact Information:</b> Phone: (514) 398-2091; Email: jelena.ristic@mcgill.ca</p>
@@ -281,8 +325,8 @@ const consent_1 = {
         <p><b>Age Requirement:</b> You must be at least 18 years of age to participate.</p>
         <p><b>Data Sharing:</b> Funding agencies and publishers often ask researchers to make their data and materials accessible to other researchers upon completion of the study. Making research data available to others allows qualified researchers to reproduce scientific findings and stimulates exploration of existing data sets. In line with these requirements, we will preserve the data for sharing and future reuse. We are not collecting any personally identifiable information, so no data are shared that could potentially identify the participant. Please indicate below if you agree for your anonymized data to be shared in this manner.</p>
         <p>By participating in this study, you are given an opportunity to witness psychological research and scientific endeavors first hand. Your participation will directly benefit and advance science. If you would like any additional information, feel free to contact Dr. Jelena Ristic at jelena.ristic@mcgill.ca or 514-398-2091. If you have any questions or concerns regarding your rights or welfare as a participant in this research study, please contact the McGill Ethics Manager at 514-398-6831 or lynda.mcneil@mcgill.ca. Your consent below serves to signify that you agree to participate in this study.</p>
-        <p>Your key press below serves to signify that you agree to participate in this study. Please save a copy of this consent form now if desired.</p>
-        <p style='text-align:center;'><b>Consent<br>I have read and understood the above information and I agree to participate in this study (scroll down to get to the button).</b></p>
+        <p>Your key press below serves to signify that you agree to participate in this study. Please save a copy of this consent form now if desired.</p><br>
+        <p style='text-align:center;'><b>I have read and understood the above information and I agree to participate in this study.</b></p>
     </div>`,
     choices: ["Agree"],
     data: {screen: "consent_p1"},
@@ -290,8 +334,8 @@ const consent_1 = {
 
 const consent_2 = {
     type: jsPsychHtmlButtonResponse,
-    stimulus: `<div style="text-align:left; max-width:800px; margin:auto; font-size:17px;">
-        <h2 style='text-align:center;'>Consent Form</h2>
+    stimulus: `<h2 style='text-align:center;'>Consent Form</h2>
+        <div class = "consent-box">
         <p style='text-align:center;'><b>Consent for data sharing</b></p>
         <p>I consent for my de-identified data to be shared for future, unspecified uses.</p>
     </div>`,
@@ -443,29 +487,29 @@ const technical = {
 
 
 // Debriefing and goodbye
-// const debrief_form = {
-//     type: jsPsychHtmlButtonResponse,
-//     stimulus: `<div style="text-align:left; max-width:800px; margin:auto; font-size:17px;">
-//         <p>Woohoo! You have finished the experiment. Please take a moment to review the information below. You will be asked to complete a comprehension question to get your SONA credit.</p>
-//         <p><b>Project title:</b> Search for Groups (GRUP20)</p>
-//         <p><b>Principle Investigator:</b> J. Ristic, Phone: (514) 398-1079</p>
-//         <p><b>Experimenters:</b> Luowei Yan, luowei.yan@mail.mcgill.ca</p>
-//         <p>This study was designed to investigate how humans perceive interacting groups with members positioned at different distances.</p>
-//         <p>Recognition of social interactions is important for our lives. Humans must rapidly search through possible social interactions in order to activate behaviors such as assistance, cooperation, or defense. Recent research has yielded compelling evidence demonstrating that people are faster at locating two individuals who are facing towards versus away from each other (Papeo et al., 2019). In addition to body orientation, proxemics is the study of human use of interpersonal space and its effects on behaviour, communication, and social interactions. Research on proxemics defines four major interpersonal zones in our daily lives: Intimate distance (0-45 cm), Personal distance (45-122 cm), Social distance (122-365 cm), and Public distance (365-762 cm). To investigate the link between our perceptual and real-life interactive preferences in group interactions, the current study will assess whether the search advantage for facing groups is also sensitive to the distance between members.</p>
-//         <p>In particular, we presented you with images composed of groups of individuals in two experimental conditions (facing and non-facing) and positioned at two interpersonal distances (personal and public). We asked you to locate a target, which was either a facing group or a non-facing group. We will analyze the accuracy with which you made responses as well as your response time when locating a facing group among non-facing distractors, versus a non-facing group among facing distractors. We will additionally examine whether this behavior changes when we search for groups at different distances. Based on past research, we hypothesize that we will observe faster responses in the detection of facing relative to non-facing groups, with the most pronounced difference at the personal distance.</p>
-//         <p>This is basic research in cognitive psychology. We are not testing or evaluating you, nor are we comparing different individuals. Our interest lies in subjects as a group. You will remain completely anonymous in all reports.</p>
-//         <p>If you have any further questions about this research, please do not hesitate to contact Dr. Jelena Ristic at (514) 398-2091, or the Research Ethics Manager at McGill University, Lynda McNeil, at (514) 398-6831, between the hours of 9am and 5pm EST.</p>
-//         <p>If you wish to know more about this subject matter, you may want to consult this interesting article: Papeo, L., Goupil, N., & Soto-Faraco, S. (2019). Visual Search for People Among People. Psychological Science, 30(10), 1483-1496.</p>
-//         <p>Thank you so much for participating. Without the help of volunteers like you, we could not answer many important scientific questions in psychology.</p>
-//         <p>Yours truly,<br>
-//         Dr. Jelena Ristic<br>
-//         Professor</p>
+const debrief_form = {
+    type: jsPsychHtmlButtonResponse,
+    stimulus: `<div class="consent-box">
+        <p>Woohoo! You have finished the experiment. Please take a moment to review the information below. You will be asked to complete a comprehension question to get your SONA credit.</p>
+        <p><b>Project title:</b> Search for Groups (GRUP20)</p>
+        <p><b>Principle Investigator:</b> J. Ristic, Phone: (514) 398-1079</p>
+        <p><b>Experimenters:</b> Luowei Yan, luowei.yan@mail.mcgill.ca</p>
+        <p>This study was designed to investigate how humans perceive interacting groups with members positioned at different distances.</p>
+        <p>Recognition of social interactions is important for our lives. Humans must rapidly search through possible social interactions in order to activate behaviors such as assistance, cooperation, or defense. Recent research has yielded compelling evidence demonstrating that people are faster at locating two individuals who are facing towards versus away from each other (Papeo et al., 2019). In addition to body orientation, proxemics is the study of human use of interpersonal space and its effects on behaviour, communication, and social interactions. Research on proxemics defines four major interpersonal zones in our daily lives: Intimate distance (0-45 cm), Personal distance (45-122 cm), Social distance (122-365 cm), and Public distance (365-762 cm). To investigate the link between our perceptual and real-life interactive preferences in group interactions, the current study will assess whether the search advantage for facing groups is also sensitive to the distance between members.</p>
+        <p>In particular, we presented you with images composed of groups of individuals in two experimental conditions (facing and non-facing) and positioned at two interpersonal distances (personal and public). We asked you to locate a target, which was either a facing group or a non-facing group. We will analyze the accuracy with which you made responses as well as your response time when locating a facing group among non-facing distractors, versus a non-facing group among facing distractors. We will additionally examine whether this behavior changes when we search for groups at different distances. Based on past research, we hypothesize that we will observe faster responses in the detection of facing relative to non-facing groups, with the most pronounced difference at the personal distance.</p>
+        <p>This is basic research in cognitive psychology. We are not testing or evaluating you, nor are we comparing different individuals. Our interest lies in subjects as a group. You will remain completely anonymous in all reports.</p>
+        <p>If you have any further questions about this research, please do not hesitate to contact Dr. Jelena Ristic at (514) 398-2091, or the Research Ethics Manager at McGill University, Lynda McNeil, at (514) 398-6831, between the hours of 9am and 5pm EST.</p>
+        <p>If you wish to know more about this subject matter, you may want to consult this interesting article: Papeo, L., Goupil, N., & Soto-Faraco, S. (2019). Visual Search for People Among People. Psychological Science, 30(10), 1483-1496.</p>
+        <p>Thank you so much for participating. Without the help of volunteers like you, we could not answer many important scientific questions in psychology.</p>
+        <p>Yours truly,<br>
+        Dr. Jelena Ristic<br>
+        Professor</p>
         
-//         <p><b>Please click 'Continue' below to answer a question and get your SONA credit.</b></p>"
-//     </div>`,
-//     choices: ["Continue"],
-//     data: {screen: "debrief"},
-// };
+        <p><b>Please click 'Continue' below to answer a question and get your SONA credit.</b></p>
+    </div>`,
+    choices: ["Continue"],
+    data: {screen: "debrief"},
+};
 
 const debrief_question = {
     type: jsPsychSurveyHtmlForm,
@@ -488,14 +532,11 @@ const debrief_question = {
 
 const goodbye = {
     type: jsPsychHtmlButtonResponse,
-    stimulus: function(){
-        let output = "Woohoo! You have finished the experiment.<br>";
-        if(urlvar.workerId && urlvar.workerId.length > 7){
-            output += `<strong>Here is your secret code: ${CONFIG.secretCode}</strong><br>`;
-        }
-        output += "Click the button below to complete the experiment.<br><br>";
-        return output;
-    },
+    stimulus: `<div style="text-align:center; max-width:700px; margin:auto;">
+        <p>You have finished the experiment.</p>
+        <p>Thank you for your participation. You will receive your SONA credits within two days. </p>
+        <p>Click the button below to complete the experiment.</p>
+    </div>`,
     choices: ['Complete Experiment']
 };
 
@@ -529,6 +570,10 @@ async function initializeExperiment() {
     
     // Build timeline
     timeline.push(preload);
+
+    if (sub_id === '') {
+        timeline.push(ask_sona_id);}
+
     timeline.push(welcome);
     timeline.push(consent_1);
     timeline.push(consent_2);

@@ -15,6 +15,12 @@
     <script src="https://unpkg.com/@jspsych/plugin-preload@1.1.0"></script>
     <script src="https://unpkg.com/@jspsych-contrib/plugin-pipe"></script>
     <script src="https://unpkg.com/@jspsych/plugin-call-function@1.1.3"></script>
+    <script src="https://cdn.jsdelivr.net/gh/jspsych/jspsych@jspsych@7.0.0/examples/js/webgazer/webgazer.js"></script>
+    <script src="https://unpkg.com/@jspsych/extension-webgazer@1.0.3"></script>
+    <script src="https://unpkg.com/@jspsych/plugin-webgazer-init-camera@1.0.3"></script>
+    <script src="https://unpkg.com/@jspsych/plugin-webgazer-calibrate@1.0.3"></script>
+    <script src="https://unpkg.com/@jspsych/plugin-webgazer-validate@1.0.3"></script>
+    <script src="https://unpkg.com/@jspsych/plugin-browser-check@1.0.3"></script>    
 
 <style>
     .consent-box {
@@ -22,7 +28,7 @@
         max-height: 65vh;
         overflow-y: auto;
         margin: 20px auto;
-        padding: 24px 32px;
+        padding: 25px 40px;
         text-align: left;
         font-size: 15px;
         line-height: 1.6;
@@ -103,8 +109,24 @@ let imagePaths = [];
 const jsPsych = initJsPsych({
     show_progress_bar: true,
     auto_update_progress_bar: false,
-    max_load_time: 120000
+    max_load_time: 120000,
+    extensions: [
+        {type: jsPsychExtensionWebgazer}
+    ],
+
+    // Check for interactions like leaving the page or exiting fullscreen
+    on_trial_finish: function(data) {
+        const events = jsPsych.data.getInteractionData()
+            .filter({trial_index: data.trial_index})
+            .values();
+        data.left_page = events.filter(e => e.event === 'blur').length;
+        data.exited_fullscreen = events.filter(e => e.events === 'fullscreenexit').length;
+    }
 });
+
+
+// Browser check
+
 
 // Setup variables
 const timeline = [];
@@ -136,6 +158,13 @@ let completed_main_trials = 0;
 
 // Save data configuration
 function saveCSV() {
+
+    const interactions = jsPsych.data.getInteractionData();
+    jsPsych.data.addProperties({
+        total_left_page: interactions.filter({event: 'blur'}).length,
+        total_exited_fullscreen: interactions.filter({event: 'fullscreenexit'}).length,
+    });
+
     const fd = new FormData();
     fd.append('csv', jsPsych.data.get().csv());
     fd.append('sub_id', sub_id || 'NA');
@@ -301,7 +330,6 @@ const welcome = {
         <h2>Welcome to the experiment</h2>
         <p>The experiment will switch to fullscreen mode when you press the button below. It will return to its normal size at the end.</p>
         <p><b>Please do not exit fullscreen mode during the experiment.</b></p>
-        <p>If you leave fullscreen by accident or something goes wrong, please contact the experimenter directly and <b>do not</b> restart the experiment.</p>
     </div>`
 };
 
@@ -343,6 +371,103 @@ const consent_2 = {
     data: {screen: "consent_p2"},
 };
 
+// WebGazer initialization and calibration
+let use_camera = false;
+
+var camera_instructions = {
+    type: jsPsychHtmlButtonResponse,
+    stimulus: `<div style="text-align:left; max-width:800px; margin:auto;">
+        <p>The experiment will record your eye movements as you complete the tasks. This data will be used to analyze your visual attention and behavior. Your facial identity will not be recorded or stored.</p>
+        <p>If you agree, you will proceed to calibration in the next page.</p>
+        <p>If you prefer not to use your camera, you can still take part in the experiment.</p>
+    </div>`,
+    choices: ['Yes, use my camera', 'No, continue without camera'],
+    data: {screen: "camera_instructions"},
+    on_finish: function(data) {
+        use_camera = (data.response === 0); // 0 for 'Yes', 1 for 'No'
+        jsPsych.data.addProperties({camera_used: use_camera});
+    }
+};
+
+var init_camera = {
+    type: jsPsychWebgazerInitCamera
+}
+
+var calibration_instructions = {
+    type: jsPsychHtmlButtonResponse,
+    stimulus: `<div style="text-align:left; max-width:800px; margin:auto;">
+        <p>Please make sure you are in a well-lit environment and that your face is clearly visible to the camera.</p>
+        <p>Now you will calibrate the eye tracking, so that the software can use the image of your eyes to predict where you are looking.</p>
+        <p>You will see a series of dots appear on the screen. <b>Look at each dot and click on it.</b></p>
+    </div>`,
+    choices: ['Continue'],
+}
+
+var calibration = {
+    type: jsPsychWebgazerCalibrate,
+    calibration_points: [[10,10], [10,50], [10,90], [50,10], [50,50], [50,90], [90,10], [90,50], [90,90]],
+    calibration_mode: 'click',
+    repetitions_per_point: 5,
+    point_size: 20, // pixels
+    randomize_calibration_points: true,
+    data: {task: "calibration"},
+};
+
+var validation_instructions = {
+    type: jsPsychHtmlButtonResponse,
+    stimulus: `<div style="text-align:left; max-width:800px; margin:auto;">
+        <p>Now we will measure the accuracy of the calibration.</p>
+        <p>Look at each dot as it appears on the screen.</p>
+        <p style="font-weight: bold;">You do not need to click on the dots this time.</p>
+    </div>`,
+    choices: ['Continue'],
+    post_trial_gap: 1000
+}
+
+var validation = {
+    type: jsPsychWebgazerValidate,
+    validation_points: [[10,10], [10,50], [10,90], [50,10], [50,50], [50,90], [90,10], [90,50], [90,90]],
+    randomize_validation_points: true,
+    point_size: 20, // pixels
+    data: {task: "validation"},
+};
+
+var recalibrate_instructions = {
+    type: jsPsychHtmlButtonResponse,
+    stimulus: `<div style="text-align:left; max-width:800px; margin:auto;">
+        <p>The accuracy of the calibration is a little lower than we'd like.</p>
+        <p>Let's try calibrating one more time.</p>
+        <p>On the next screen, look at the dots and click on them.</p>
+    </div>`,
+    choices: ['OK'],
+}
+
+var recalibrate = {
+    timeline: [recalibrate_instructions, calibration, validation_instructions, validation],
+    conditional_function: function(){
+        var validation_data = jsPsych.data.get().filter({task: 'validation'}).values()[0];
+            return validation_data.percent_in_roi.some(function(x){
+        var minimum_percent_acceptable = 50;
+            return x < minimum_percent_acceptable;
+        });
+    },
+    data: {phase: 'recalibration'}
+}
+
+var calibration_done = {
+    type: jsPsychHtmlButtonResponse,
+    stimulus: `<div style="text-align:left; max-width:800px; margin:auto;">
+        <p>Great, we're done with calibration!</p>
+    </div>`,
+    choices: ['Continue']
+}
+
+const camera_block = {
+    timeline: [init_camera, calibration_instructions, calibration, validation_instructions, validation, recalibrate, calibration_done],
+    // proceed to calibration and validation only if use_camera is true
+    conditional_function: () => use_camera
+};
+
 // Instructions
 const instructions = {
     type: jsPsychHtmlButtonResponse,
@@ -358,6 +483,20 @@ const instructions = {
 const createTrial = {
     type: jsPsychImageButtonResponse,
     stimulus: jsPsych.timelineVariable('stimulus'),
+    extensions: [
+        {
+            type: jsPsychExtensionWebgazer, 
+            params: {targets: [
+                'jspsych-image-button-response-stimulus', // top image (target)
+                'jspsych-image-button-response-button-0', // left choice
+                'jspsych-image-button-response-button-1']} // right choice
+        }
+    ],
+    on_start: function(trial) {
+        if (!use_camera) {
+            trial.extensions = []; // no camera: skip eye tracking on this trial
+        }
+    },
     choices: function() {
         return [
             jsPsych.timelineVariable('choice1'),
@@ -440,13 +579,18 @@ const demographics = {
     questions: [
         {
             prompt: "Which categories describe you? Select all that apply to you:", 
+            // categories taken from Stats Canada
             options: [
-                "American Indian or Alaska Native (e.g., Navajo Nation, Mayan)", 
-                "Asian (e.g., Chinese, Asian Indian)",
-                "Black or African American (e.g., Jamaican, Ethiopian)",
-                "Hispanic or Latino (e.g., Mexican or Mexican American, Puerto Rican, Salvadoran)",
-                "Middle Eastern or North African (e.g., Lebanese, Iranian, Moroccan)",
-                "Native Hawaiian or Other Pacific Islander (e.g., Somoan, Fijian)",
+                "Arab",
+                "Black",
+                "Chinese",
+                "Filipino",
+                "Japanese",
+                "Korean",
+                "Latin American",
+                "South Asian (e.g., East Indian, Pakistani, Sri Lanka)",
+                "Southeast Asian (e.g., Vietnamese, Cambodian, Laotian)",
+                "West Asian (e.g., Iranian, Afghan)",
                 "White (e.g., German, Irish)",
                 "Some other race, ethnicity, or origin",
                 "I prefer not to answer"
@@ -575,6 +719,8 @@ async function initializeExperiment() {
         timeline.push(ask_sona_id);}
 
     timeline.push(welcome);
+    timeline.push(camera_instructions);
+    timeline.push(camera_block);
     timeline.push(consent_1);
     timeline.push(consent_2);
     timeline.push(instructions);

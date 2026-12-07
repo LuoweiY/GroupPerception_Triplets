@@ -125,7 +125,28 @@ const jsPsych = initJsPsych({
 });
 
 
-// Browser check
+// Browser check: Chrome on a computer only
+const browser_check = {
+    type: jsPsychBrowserCheck,
+    skip_features: ["webaudio", "microphone"],
+    inclusion_function: (data) => {
+        return data.browser == 'chrome' && !data.mobile;
+    },
+    exclusion_message: (data) => {    
+        if (data.mobile) {
+            return `<h2>Computer Required</h2>
+                <div class = "consent-box" style="text-align:center;font-size: 18px;">
+                <p>This experiment must be completed on a laptop or desktop computer. Please reopen the study link in Google Chrome on a computer.</p></div>`; 
+        }
+        return `<h2>Google Chrome required</h2>
+            <div class = "consent-box" style="text-align:center;font-size: 18px;">
+            <p>This study can only be completed in <b>Google Chrome</b> browser, because the webcam-based eye-tracking is only reliable there.</p>
+            <p>Please copy the study link below, open <b>Google Chrome</b> and paste the link to its address bar:</p>
+            <p style="word-break:break-all; background:#fff; border:1px solid #ddd; border-radius:8px; padding:10px;"><b>${window.location.href}</b></p>
+            <p>Chrome can be downloaded free at google.com/chrome.</p>
+            <p>Browsers such as Safari, Firefox, and Edge are not supported.</p></div>`
+    }
+};
 
 
 // Setup variables
@@ -367,22 +388,25 @@ const consent_2 = {
         <p style='text-align:center;'><b>Consent for data sharing</b></p>
         <p>I consent for my de-identified data to be shared for future, unspecified uses.</p>
     </div>`,
-    choices: ["Yes", "No"],
+    choices: ["Yes", "No"], // 0 for 'Yes', 1 for 'No'
     data: {screen: "consent_p2"},
 };
 
 // WebGazer initialization and calibration
 let use_camera = false;
 
-var camera_instructions = {
+var consent_camera = {
     type: jsPsychHtmlButtonResponse,
-    stimulus: `<div style="text-align:left; max-width:800px; margin:auto;">
-        <p>The experiment will record your eye movements as you complete the tasks. This data will be used to analyze your visual attention and behavior. Your facial identity will not be recorded or stored.</p>
+    stimulus: `<h2 style='text-align:center;'>Consent Form</h2>
+        <div class = "consent-box">
+        <p style='text-align:center;'><b>Consent for eye-tracking</b></p>
+        <p>I understand that eye tracking is to be performed via the webcam. Please indicate whether you agree for your eye movements to be recorded during the experiment: </p>
+        <p><i>Note: the webcam does <b>not</b> record or store any video of your face. It is only used to estimate where on the screen you are looking, and only those eye-position coordinates (x, y numbers) are saved. While eye tracking is running, your browser will show its usual camera-in-use indicator (e.g., a red camera icon). This is expected, and the camera is switched off when the experiment ends.</i></p>
         <p>If you agree, you will proceed to calibration in the next page.</p>
-        <p>If you prefer not to use your camera, you can still take part in the experiment.</p>
+        <p>If you prefer not to use your camera, the task can still continue with eye-tracking.</p>
     </div>`,
     choices: ['Yes, use my camera', 'No, continue without camera'],
-    data: {screen: "camera_instructions"},
+    data: {screen: "consent_camera"},
     on_finish: function(data) {
         use_camera = (data.response === 0); // 0 for 'Yes', 1 for 'No'
         jsPsych.data.addProperties({camera_used: use_camera});
@@ -397,6 +421,7 @@ var calibration_instructions = {
     type: jsPsychHtmlButtonResponse,
     stimulus: `<div style="text-align:left; max-width:800px; margin:auto;">
         <p>Please make sure you are in a well-lit environment and that your face is clearly visible to the camera.</p>
+        <p>The webcam eye tracker works best <b>without glasses</b>. If you are able to complete the task without your glasses, <b>please remove them now</b> and keep them off for the whole experiment. Contact lenses are fine and can stay in. If you need your glasses to see the screen, please keep them on.</p>
         <p>Now you will calibrate the eye tracking, so that the software can use the image of your eyes to predict where you are looking.</p>
         <p>You will see a series of dots appear on the screen. <b>Look at each dot and click on it.</b></p>
     </div>`,
@@ -713,16 +738,17 @@ async function initializeExperiment() {
     };
     
     // Build timeline
+    timeline.push(browser_check);
     timeline.push(preload);
 
     if (sub_id === '') {
         timeline.push(ask_sona_id);}
 
     timeline.push(welcome);
-    timeline.push(camera_instructions);
-    timeline.push(camera_block);
     timeline.push(consent_1);
-    timeline.push(consent_2);
+    timeline.push(consent_2);    
+    timeline.push(consent_camera);
+    timeline.push(camera_block);
     timeline.push(instructions);
     
     // Generate trials and add to main procedure
